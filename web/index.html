@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111813">
+  <title>Retro Snake</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="display.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Retro Snake</h1>
+    <div class="terminal">
+      <canvas id="screen" width="640" height="400" aria-label="Retro Snake game screen">
+        This game requires Canvas and WebAssembly.
+      </canvas>
+      <p id="status" role="status">Loading game…</p>
+    </div>
+
+    <div class="controls" aria-label="Game controls">
+      <div class="directions" aria-label="Direction">
+        <button type="button" class="up" data-key="1" aria-label="Up" disabled>↑</button>
+        <button type="button" class="left" data-key="3" aria-label="Left" disabled>←</button>
+        <button type="button" class="down" data-key="2" aria-label="Down" disabled>↓</button>
+        <button type="button" class="right" data-key="4" aria-label="Right" disabled>→</button>
+      </div>
+      <div class="actions">
+        <button type="button" data-key="5" disabled>Start</button>
+        <button type="button" data-key="6" disabled>Restart</button>
+      </div>
+    </div>
+    <p class="keys">Arrows or WASD to steer · Space or Enter to start · R to restart</p>
+    <noscript>Enable JavaScript to play.</noscript>
+  </main>
+</body>
+</html>

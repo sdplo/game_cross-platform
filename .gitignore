@@ -1,0 +1,7 @@
+/build*/
+/game.vm
+/game_bytecode.h
+__pycache__/
+/.tools/
+/.emsdk/
+/dist/

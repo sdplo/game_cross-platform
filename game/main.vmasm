@@ -1,0 +1,630 @@
+; Arena 32x18. Each arena cell occupies two screen columns.
+; RAM words are little-endian. BODY stores cells from tail to head in a ring.
+; OCCUPIED stores a byte per cell. Do not depend on discarded BODY slots.
+.ram 1792
+.init boot
+.tick frame
+
+.equ STATE 0
+.equ DIR 2
+.equ TURN 4
+.equ LAST_MOVE 6
+.equ SPEED 8
+.equ SCORE 10
+.equ LENGTH 12
+.equ HEAD_SLOT 14
+.equ TAIL_SLOT 16
+.equ FOOD 18
+.equ RNG 20
+.equ KEY 22
+.equ NOW 24
+.equ OLD_HEAD 26
+.equ NEXT_CELL 28
+.equ OLD_TAIL 30
+.equ GROW 32
+.equ LOOP 34
+.equ X 36
+.equ Y 38
+.equ GLYPH 40
+.equ COLOR 42
+.equ TEXT 44
+.equ BODY 64
+.equ OCCUPIED 1216
+
+.equ TITLE 0
+.equ PLAY 1
+.equ LOST 2
+.equ WON 3
+.equ UP 1
+.equ DOWN 2
+.equ LEFT 3
+.equ RIGHT 4
+.equ ACTION 5
+.equ RESTART 6
+.equ WIDTH 32
+.equ CELLS 576
+.equ INITIAL_HEAD 304
+.equ NO_FOOD 65535
+.equ WHITE 15
+.equ CYAN 11
+.equ GREEN 10
+.equ GOLD 14
+.equ RED 12
+.equ BODY_GLYPH 111
+.equ HEAD_GLYPH 64
+.equ FOOD_GLYPH 42
+.equ SPACE 32
+
+.code
+boot:
+    CALL clear
+    PUSH 32
+    PUSH 7
+    PUSH title
+    PUSH GREEN
+    CALL print
+    PUSH 26
+    PUSH 10
+    PUSH intro
+    PUSH WHITE
+    CALL print
+    PUSH 20
+    PUSH 14
+    PUSH instructions
+    PUSH CYAN
+    CALL print
+    PUSH 27
+    PUSH 17
+    PUSH start_hint
+    PUSH GOLD
+    CALL print
+    END_TICK
+
+frame:
+    SYS KEY
+    SET16 KEY
+    GET16 KEY
+    PUSH RESTART
+    EQ
+    JZ check_mode
+    CALL start_game
+    END_TICK
+check_mode:
+    GET16 STATE
+    PUSH PLAY
+    EQ
+    JZ check_start
+    CALL accept_turn
+    SYS TIME_MS
+    SET16 NOW
+    GET16 NOW
+    GET16 LAST_MOVE
+    SUB
+    GET16 SPEED
+    PUSH 2
+    MUL
+    PUSH intervals
+    ADD
+    LDC16
+    LTU
+    JZ move_due
+    END_TICK
+move_due:
+    GET16 NOW
+    SET16 LAST_MOVE
+    CALL move
+    END_TICK
+check_start:
+    GET16 KEY
+    PUSH ACTION
+    EQ
+    JZ finish_frame
+    CALL start_game
+finish_frame:
+    END_TICK
+
+start_game:
+    PUSH PLAY
+    SET16 STATE
+    PUSH RIGHT
+    SET16 DIR
+    PUSH 0
+    SET16 TURN
+    PUSH 0
+    SET16 SCORE
+    PUSH 0
+    SET16 SPEED
+    PUSH 3
+    SET16 LENGTH
+    PUSH 2
+    SET16 HEAD_SLOT
+    PUSH 0
+    SET16 TAIL_SLOT
+    PUSH 1729
+    SET16 RNG
+    PUSH 0
+    SET16 LOOP
+clear_occupancy:
+    GET16 LOOP
+    PUSH OCCUPIED
+    ADD
+    PUSH 0
+    ST8
+    GET16 LOOP
+    PUSH 1
+    ADD
+    DUP
+    SET16 LOOP
+    PUSH CELLS
+    EQ
+    JZ clear_occupancy
+
+    PUSH BODY
+    PUSH 302
+    ST16
+    PUSH BODY
+    PUSH 2
+    ADD
+    PUSH 303
+    ST16
+    PUSH BODY
+    PUSH 4
+    ADD
+    PUSH INITIAL_HEAD
+    ST16
+    PUSH 302
+    CALL occupy
+    PUSH 303
+    CALL occupy
+    PUSH INITIAL_HEAD
+    CALL occupy
+    CALL spawn_food
+    CALL draw_arena
+    SYS TIME_MS
+    SET16 LAST_MOVE
+    RET
+
+; Accept one non-reversing turn before each movement step.
+accept_turn:
+    GET16 TURN
+    JZ try_turn
+    RET
+try_turn:
+    GET16 KEY
+    JZ turn_done
+    GET16 KEY
+    PUSH ACTION
+    LTU
+    JZ turn_done
+    PUSH opposites
+    GET16 DIR
+    ADD
+    LDC8
+    GET16 KEY
+    EQ
+    JZ queue_turn
+    RET
+queue_turn:
+    GET16 KEY
+    GET16 DIR
+    EQ
+    JZ save_turn
+    RET
+save_turn:
+    GET16 KEY
+    SET16 TURN
+turn_done:
+    RET
+
+move:
+    GET16 TURN
+    JZ locate_head
+    GET16 TURN
+    SET16 DIR
+    PUSH 0
+    SET16 TURN
+locate_head:
+    GET16 HEAD_SLOT
+    CALL body_cell
+    SET16 OLD_HEAD
+    GET16 OLD_HEAD
+    GET16 DIR
+    PUSH 2
+    MUL
+    PUSH deltas
+    ADD
+    LDC16
+    ADD
+    SET16 NEXT_CELL
+    GET16 NEXT_CELL
+    PUSH CELLS
+    LTU
+    JZ lose
+    ; A horizontal step that changes rows hit a side wall.
+    GET16 DIR
+    PUSH LEFT
+    LTU
+    JZ check_side_wall
+    JMP check_body
+check_side_wall:
+    GET16 OLD_HEAD
+    PUSH WIDTH
+    DIV
+    GET16 NEXT_CELL
+    PUSH WIDTH
+    DIV
+    EQ
+    JZ lose
+check_body:
+    GET16 NEXT_CELL
+    GET16 FOOD
+    EQ
+    SET16 GROW
+    GET16 TAIL_SLOT
+    CALL body_cell
+    SET16 OLD_TAIL
+    GET16 NEXT_CELL
+    PUSH OCCUPIED
+    ADD
+    LD8
+    JZ commit_move
+    ; The current tail may be entered if it vacates on this step.
+    GET16 GROW
+    JZ check_tail
+    JMP lose
+check_tail:
+    GET16 NEXT_CELL
+    GET16 OLD_TAIL
+    EQ
+    JZ lose
+commit_move:
+    GET16 GROW
+    JZ remove_tail
+    JMP append_head
+remove_tail:
+    GET16 OLD_TAIL
+    PUSH OCCUPIED
+    ADD
+    PUSH 0
+    ST8
+    GET16 TAIL_SLOT
+    CALL next_slot
+    SET16 TAIL_SLOT
+    GET16 OLD_TAIL
+    PUSH SPACE
+    PUSH WHITE
+    CALL paint_cell
+append_head:
+    GET16 NEXT_CELL
+    CALL occupy
+    GET16 HEAD_SLOT
+    CALL next_slot
+    DUP
+    SET16 HEAD_SLOT
+    CALL body_address
+    GET16 NEXT_CELL
+    ST16
+    GET16 OLD_HEAD
+    PUSH BODY_GLYPH
+    PUSH GREEN
+    CALL paint_cell
+    GET16 NEXT_CELL
+    PUSH HEAD_GLYPH
+    PUSH GREEN
+    CALL paint_cell
+    GET16 GROW
+    JZ move_done
+
+    GET16 SCORE
+    PUSH 1
+    ADD
+    DUP
+    SET16 SCORE
+    PUSH 5
+    DIV
+    DUP
+    PUSH 5
+    LTU
+    JZ max_speed
+    SET16 SPEED
+    JMP extend_snake
+max_speed:
+    DROP
+    PUSH 4
+    SET16 SPEED
+extend_snake:
+    GET16 LENGTH
+    PUSH 1
+    ADD
+    DUP
+    SET16 LENGTH
+    PUSH CELLS
+    EQ
+    JZ grow_food
+    PUSH NO_FOOD
+    SET16 FOOD
+    PUSH WON
+    SET16 STATE
+    CALL draw_end
+    RET
+grow_food:
+    CALL spawn_food
+    CALL paint_food
+    CALL draw_hud
+move_done:
+    RET
+lose:
+    PUSH LOST
+    SET16 STATE
+    CALL draw_end
+    RET
+
+; Helpers for the ring, the occupancy map and food placement.
+next_slot:
+    PUSH 1
+    ADD
+    PUSH CELLS
+    MOD
+    RET
+body_address:
+    PUSH 2
+    MUL
+    PUSH BODY
+    ADD
+    RET
+body_cell:
+    CALL body_address
+    LD16
+    RET
+occupy:
+    PUSH OCCUPIED
+    ADD
+    PUSH 1
+    ST8
+    RET
+spawn_food:
+    ; The generator and free-cell search are entirely inside the VM.
+    GET16 RNG
+    PUSH 25173
+    MUL
+    PUSH 13849
+    ADD
+    DUP
+    SET16 RNG
+    PUSH CELLS
+    MOD
+    SET16 FOOD
+find_free:
+    GET16 FOOD
+    PUSH OCCUPIED
+    ADD
+    LD8
+    JZ food_ready
+    GET16 FOOD
+    CALL next_slot
+    SET16 FOOD
+    JMP find_free
+food_ready:
+    RET
+
+; Render to the HAL's pending frame. A move repaints only changed cells.
+clear:
+    PUSH WHITE
+    PUSH 0
+    SYS CLEAR
+    RET
+paint_food:
+    GET16 FOOD
+    PUSH FOOD_GLYPH
+    PUSH GOLD
+    CALL paint_cell
+    RET
+paint_cell:
+    ; Stack before call: cell glyph fg
+    SET16 COLOR
+    SET16 GLYPH
+    DUP
+    PUSH WIDTH
+    MOD
+    PUSH 2
+    MUL
+    PUSH 1
+    ADD
+    SET16 X
+    PUSH WIDTH
+    DIV
+    PUSH 4
+    ADD
+    SET16 Y
+    CALL put_glyph
+    GET16 X
+    PUSH 1
+    ADD
+    SET16 X
+    CALL put_glyph
+    RET
+put_glyph:
+    GET16 X
+    GET16 Y
+    GET16 GLYPH
+    GET16 COLOR
+    PUSH 0
+    SYS PUT_CELL
+    RET
+print:
+    ; Stack before call: x y zero-terminated-text fg
+    SET16 COLOR
+    SET16 TEXT
+    SET16 Y
+    SET16 X
+print_next:
+    GET16 TEXT
+    LDC8
+    DUP
+    JZ print_done
+    SET16 GLYPH
+    CALL put_glyph
+    GET16 X
+    PUSH 1
+    ADD
+    SET16 X
+    GET16 TEXT
+    PUSH 1
+    ADD
+    SET16 TEXT
+    JMP print_next
+print_done:
+    DROP
+    RET
+
+draw_arena:
+    CALL clear
+    PUSH CYAN
+    SET16 COLOR
+    PUSH 35
+    SET16 GLYPH
+    PUSH 0
+    SET16 X
+border_horizontal:
+    PUSH 3
+    SET16 Y
+    CALL put_glyph
+    PUSH 22
+    SET16 Y
+    CALL put_glyph
+    GET16 X
+    PUSH 1
+    ADD
+    DUP
+    SET16 X
+    PUSH 66
+    EQ
+    JZ border_horizontal
+    PUSH 4
+    SET16 Y
+border_vertical:
+    PUSH 0
+    SET16 X
+    CALL put_glyph
+    PUSH 65
+    SET16 X
+    CALL put_glyph
+    GET16 Y
+    PUSH 1
+    ADD
+    DUP
+    SET16 Y
+    PUSH 22
+    EQ
+    JZ border_vertical
+    PUSH 2
+    PUSH 24
+    PUSH instructions
+    PUSH CYAN
+    CALL print
+    PUSH 302
+    PUSH BODY_GLYPH
+    PUSH GREEN
+    CALL paint_cell
+    PUSH 303
+    PUSH BODY_GLYPH
+    PUSH GREEN
+    CALL paint_cell
+    PUSH INITIAL_HEAD
+    PUSH HEAD_GLYPH
+    PUSH GREEN
+    CALL paint_cell
+    CALL paint_food
+    CALL draw_hud
+    RET
+
+draw_end:
+    CALL clear
+    CALL draw_hud
+    PUSH 24
+    PUSH 13
+    PUSH restart_hint
+    PUSH WHITE
+    CALL print
+    GET16 STATE
+    PUSH WON
+    EQ
+    JZ draw_loss
+    PUSH 31
+    PUSH 9
+    PUSH victory
+    PUSH GREEN
+    CALL print
+    RET
+draw_loss:
+    PUSH 32
+    PUSH 9
+    PUSH defeat
+    PUSH RED
+    CALL print
+    RET
+
+draw_hud:
+    PUSH 2
+    PUSH 1
+    PUSH hud
+    PUSH WHITE
+    CALL print
+    PUSH GOLD
+    SET16 COLOR
+    PUSH 1
+    SET16 Y
+    PUSH 8
+    SET16 X
+    GET16 SCORE
+    PUSH 100
+    DIV
+    CALL put_digit
+    GET16 SCORE
+    PUSH 10
+    DIV
+    PUSH 10
+    MOD
+    CALL put_digit
+    GET16 SCORE
+    PUSH 10
+    MOD
+    CALL put_digit
+    PUSH 20
+    SET16 X
+    GET16 SPEED
+    PUSH 1
+    ADD
+    CALL put_digit
+    RET
+put_digit:
+    PUSH 48
+    ADD
+    SET16 GLYPH
+    CALL put_glyph
+    GET16 X
+    PUSH 1
+    ADD
+    SET16 X
+    RET
+
+.rodata
+deltas: .word 0 -32 32 -1 1
+opposites: .byte 0 2 1 4 3
+intervals: .word 300 240 180 130 90
+title: .ascii "R E T R O  S N A K E"
+.byte 0
+intro: .ascii "Collect food and fill the board."
+.byte 0
+instructions: .ascii "ARROWS: STEER     R: RESTART"
+.byte 0
+start_hint: .ascii "PRESS ACTION TO START"
+.byte 0
+hud: .ascii "SCORE 000   SPEED 1"
+.byte 0
+victory: .ascii "BOARD CLEARED!"
+.byte 0
+defeat: .ascii "GAME OVER"
+.byte 0
+restart_hint: .ascii "PRESS ACTION OR R TO PLAY AGAIN"
+.byte 0

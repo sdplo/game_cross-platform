@@ -1,0 +1,2 @@
+*link_gcc_c_sequence:
+--start-group %G %L --end-group
