@@ -51,7 +51,7 @@ def exercise(command, send_signal):
                 assert active[6][termios.VMIN] == 0 and active[6][termios.VTIME] == 0
 
                 os.write(master, b"\r")
-                read_until(master, b"oo@@")
+                read_until(master, b"oo@\x1b[")
 
                 if send_signal:
                     program.send_signal(signal.SIGTERM)
@@ -61,7 +61,7 @@ def exercise(command, send_signal):
                     time.sleep(0.025)
                     os.write(master, b"A")
                     # Capture the complete frame and check that row 13 now contains the head.
-                    read_until(master, re.compile(rb"\x1b\[13;1H(?:(?!\x1b\[[0-9]+;1H).)*@@"))
+                    read_until(master, re.compile(rb"\x1b\[13;1H(?:(?!\x1b\[[0-9]+;1H).)*@(?=\x1b\[)"))
                     os.write(master, b"q")
 
                 read_until(master, b"\x1b[?25h\x1b[?1049l")

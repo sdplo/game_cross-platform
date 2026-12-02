@@ -155,10 +155,9 @@ static void expect_text(unsigned x, unsigned y, const char *text)
 
 static void check_arena_cell(unsigned cell, char glyph)
 {
-    unsigned x = 1u + 2u * (cell % WIDTH);
+    unsigned x = 1u + cell % WIDTH;
     unsigned y = 4u + cell / WIDTH;
     CHECK(screen.cells[y][x].glyph == (uint8_t)glyph);
-    CHECK(screen.cells[y][x + 1u].glyph == (uint8_t)glyph);
 }
 
 static bool adjacent(unsigned a, unsigned b)
@@ -232,6 +231,8 @@ static void test_controls_and_wall(void)
     CHECK(get(STATE) == TITLE);
     tick(HAL_KEY_ACTION, 0);
     check_game_state();
+    CHECK(screen.cells[4][WIDTH + 1].glyph == '#');
+    CHECK(screen.cells[4][WIDTH + 2].glyph == ' ');
 
     tick(HAL_KEY_LEFT, 299);
     CHECK(get(TURN) == HAL_KEY_NONE && head_cell() == FIRST_HEAD);

@@ -1,4 +1,4 @@
-; Arena 32x18. Each arena cell occupies two screen columns.
+; Arena 32x18. Each arena cell occupies one character.
 ; RAM words are little-endian. BODY stores cells from tail to head in a ring.
 ; OCCUPIED stores a byte per cell. Do not depend on discarded BODY slots.
 .ram 1792
@@ -426,8 +426,6 @@ paint_cell:
     DUP
     PUSH WIDTH
     MOD
-    PUSH 2
-    MUL
     PUSH 1
     ADD
     SET16 X
@@ -436,11 +434,6 @@ paint_cell:
     PUSH 4
     ADD
     SET16 Y
-    CALL put_glyph
-    GET16 X
-    PUSH 1
-    ADD
-    SET16 X
     CALL put_glyph
     RET
 put_glyph:
@@ -497,7 +490,9 @@ border_horizontal:
     ADD
     DUP
     SET16 X
-    PUSH 66
+    PUSH WIDTH
+    PUSH 2
+    ADD
     EQ
     JZ border_horizontal
     PUSH 4
@@ -506,7 +501,9 @@ border_vertical:
     PUSH 0
     SET16 X
     CALL put_glyph
-    PUSH 65
+    PUSH WIDTH
+    PUSH 1
+    ADD
     SET16 X
     CALL put_glyph
     GET16 Y
