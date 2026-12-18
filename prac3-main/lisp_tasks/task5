@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1
+if ! python3 -c "import tkinter" >/dev/null 2>&1; then
+    printf '%s\n' 'Установите пакет: sudo dnf install python3-tkinter' >&2
+    exit 1
+fi
+exec python3 -X utf8 lisp.py "task5.lisp"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+if [[ -x .venv/bin/python ]]; then
+    python=.venv/bin/python
+elif python3 -c "import sly" >/dev/null 2>&1; then
+    python=python3
+else
+    python3 -m venv .venv
+    python=.venv/bin/python
+fi
+
+if ! "$python" -c "import sly" >/dev/null 2>&1; then
+    "$python" -m pip install sly==0.5
+fi
+exec "$python" -X utf8 mini1c.py task10.1c
