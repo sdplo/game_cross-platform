@@ -1,0 +1,16 @@
+CPPCHECK = cppcheck
+CLANG = clang
+SOURCES = task1.c task2.c task3.c
+CPPCHECK_FLAGS = -q --std=c99 --enable=all --inconclusive --suppress=missingIncludeSystem
+
+.PHONY: analyze analyze-cppcheck analyze-clang
+
+# Запускаем оба анализатора командой make analyze.
+analyze: analyze-cppcheck analyze-clang
+
+analyze-cppcheck:
+	$(CPPCHECK) $(CPPCHECK_FLAGS) $(SOURCES)
+
+# Выводим диагностику Clang прямо в терминал.
+analyze-clang:
+	$(CLANG) --analyze -std=c99 -Xanalyzer -analyzer-output=text $(SOURCES)
