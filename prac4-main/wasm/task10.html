@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Задание 10 — сумма от 1 до n</title>
+</head>
+<body>
+  <h1>Задание 10. Формула суммы в WebAssembly</h1>
+  <p>S(n) = n(n + 1) / 2</p>
+  <p><output id="result">Загрузка модуля…</output></p>
+  <script type="module">
+    const result = document.getElementById("result");
+    try {
+      const response = await fetch("./task10.wasm");
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const { instance: wasmInstance } = await WebAssembly.instantiate(await response.arrayBuffer());
+      console.log(wasmInstance.exports.S(10));
+      result.value = "S(10) = " + wasmInstance.exports.S(10);
+    } catch (error) {
+      result.value = "Ошибка загрузки WebAssembly. Откройте страницу через локальный HTTP-сервер. " + error.message;
+    }
+  </script>
+</body>
+</html>
