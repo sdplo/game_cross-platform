@@ -1,0 +1,13 @@
+op,b
+load,-42
+write,120
+load,0
+write,121
+load,17
+write,122
+sgn,120
+write,140
+sgn,121
+write,141
+sgn,122
+write,142

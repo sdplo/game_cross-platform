@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<memory start="64" end="87">
+  <cell address="64">-7</cell>
+  <cell address="65">0</cell>
+  <cell address="66">12</cell>
+  <cell address="67">-1</cell>
+  <cell address="68">25</cell>
+  <cell address="69">-36</cell>
+  <cell address="70">8</cell>
+  <cell address="71">-99</cell>
+  <cell address="72">0</cell>
+  <cell address="73">0</cell>
+  <cell address="74">0</cell>
+  <cell address="75">0</cell>
+  <cell address="76">0</cell>
+  <cell address="77">0</cell>
+  <cell address="78">0</cell>
+  <cell address="79">0</cell>
+  <cell address="80">7</cell>
+  <cell address="81">0</cell>
+  <cell address="82">12</cell>
+  <cell address="83">1</cell>
+  <cell address="84">25</cell>
+  <cell address="85">36</cell>
+  <cell address="86">8</cell>
+  <cell address="87">99</cell>
+</memory>
